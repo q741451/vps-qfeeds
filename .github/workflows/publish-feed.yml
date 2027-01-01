@@ -1,0 +1,132 @@
+name: Build & Publish VPS Feed
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-feed-publish
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy to Cloudflare Pages
+    runs-on: ubuntu-latest
+    env:
+      HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build deterministic package tarballs
+        env:
+          FEED_BASE_URL: ${{ vars.FEED_BASE_URL }}
+        run: |
+          set -euo pipefail
+          FEED_URL="${FEED_BASE_URL:-https://vps-qfeeds.pages.dev}"
+          FEED_URL="${FEED_URL%/}"
+
+          mkdir -p dist/profiles dist/pkg/x86_64 dist/pkg/aarch64 work/dl
+          sed "s|__FEED_BASE_URL__|${FEED_URL}|g" scripts/install.sh > dist/install.sh
+          chmod 0755 dist/install.sh
+          cp -a profiles/presets/. dist/profiles/
+
+          PKG_LIST_HTML=""
+          for conf in packages/*/pkg.conf; do
+            unset PKG_NAME PKG_VERSION PKG_TYPE URL_x86_64 URL_aarch64 TAR_MEMBER_x86_64 TAR_MEMBER_aarch64 SCRIPT_FILE UNIT_FILE CONF_FILE
+            . "$conf"
+            pkg_dir="$(dirname "$conf")"
+            echo "=== Building ${PKG_NAME} (${PKG_VERSION}) ==="
+            PKG_LIST_HTML="${PKG_LIST_HTML}<li><code>${PKG_NAME}</code> (${PKG_VERSION})</li>"
+
+            for arch in x86_64 aarch64; do
+              stage="work/stage/${arch}/${PKG_NAME}"
+              rm -rf "$stage"
+              mkdir -p "$stage/bin"
+
+              case "$PKG_TYPE" in
+                binary)
+                  eval "url=\$URL_${arch}"
+                  curl -fsSL "$url" -o "$stage/bin/${PKG_NAME}"
+                  chmod 0755 "$stage/bin/${PKG_NAME}"
+                  ;;
+                targz)
+                  eval "url=\$URL_${arch}"
+                  eval "member=\$TAR_MEMBER_${arch}"
+                  dl="work/dl/${PKG_NAME}-${arch}.tar.gz"
+                  curl -fsSL "$url" -o "$dl"
+                  tar -xzf "$dl" -O "$member" > "$stage/bin/${PKG_NAME}"
+                  chmod 0755 "$stage/bin/${PKG_NAME}"
+                  ;;
+                script)
+                  cp "$pkg_dir/$SCRIPT_FILE" "$stage/bin/${PKG_NAME}"
+                  chmod 0755 "$stage/bin/${PKG_NAME}"
+                  ;;
+                *)
+                  echo "ERROR: unknown PKG_TYPE=$PKG_TYPE in $conf" >&2
+                  exit 1
+                  ;;
+              esac
+
+              if [ -n "${CONF_FILE:-}" ]; then
+                mkdir -p "$stage/etc"
+                cp "$pkg_dir/$CONF_FILE" "$stage/etc/$CONF_FILE"
+                chmod 0644 "$stage/etc/$CONF_FILE"
+              fi
+
+              if [ -n "${UNIT_FILE:-}" ]; then
+                mkdir -p "$stage/systemd"
+                cp "$pkg_dir/$UNIT_FILE" "$stage/systemd/$UNIT_FILE"
+                chmod 0644 "$stage/systemd/$UNIT_FILE"
+              fi
+
+              out="dist/pkg/${arch}/${PKG_NAME}.tar.gz"
+              tar --sort=name --mtime='UTC 2020-01-01' --owner=0 --group=0 --numeric-owner \
+                  -C "$stage" -cf - . | gzip -n > "$out"
+              sha256sum "$out" | awk '{print $1}' > "${out}.sha256"
+              echo "  ${arch}: $(cat "${out}.sha256") ($(du -h "$out" | awk '{print $1}'))"
+            done
+          done
+
+          cat > dist/index.html <<HTML
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>vps-qfeeds</title>
+          <h1>vps-qfeeds</h1>
+          <p>Minimal static VPS package feed (x86_64 &amp; aarch64) for <code>/root/subapp</code>.</p>
+          <ul>
+            <li>Script: <a href="/install.sh">install.sh</a></li>
+            <li>Presets: <a href="/profiles/ALL">ALL</a></li>
+            ${PKG_LIST_HTML}
+          </ul>
+          <h2>Quick One-Liners (POSIX /bin/sh)</h2>
+          <pre>
+          # Install all packages (preset ALL)
+          curl -fsSL ${FEED_URL}/install.sh | sh -s -- -p ALL
+
+          # Upgrade ONLY already-installed packages (sha256 verified, atomic replace)
+          curl -fsSL ${FEED_URL}/install.sh | sh -s -- --upgrade
+
+          # Dry run
+          curl -fsSL ${FEED_URL}/install.sh | sh -s -- --dry-run -p ALL
+          </pre>
+          HTML
+          find dist -maxdepth 3 | sort
+
+      - name: Upload combined dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vps-qfeeds-dist
+          path: dist
+
+      - name: Publish to Cloudflare Pages
+        if: ${{ env.HAS_CF_TOKEN == 'true' }}
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=vps-qfeeds --branch=main

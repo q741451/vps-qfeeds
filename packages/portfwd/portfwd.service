@@ -1,0 +1,14 @@
+[Unit]
+Description=Subapp Multi-Port Redirect (iptables/ip6tables)
+After=network-online.target firewalld.service ufw.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/root/subapp/usr/sbin/portfwd start
+ExecStop=/root/subapp/usr/sbin/portfwd stop
+ExecReload=/root/subapp/usr/sbin/portfwd reload
+
+[Install]
+WantedBy=multi-user.target

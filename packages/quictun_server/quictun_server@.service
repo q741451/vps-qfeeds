@@ -1,0 +1,17 @@
+[Unit]
+Description=Quictun Server %i
+After=network.target
+
+[Service]
+EnvironmentFile=/root/subapp/etc/quictun_server-%i.conf
+ExecStart=/root/subapp/usr/sbin/quictun_server $ARGS
+Restart=on-failure
+SuccessExitStatus=3 4
+RestartForceExitStatus=3 4
+RestartSec=5s
+LimitNOFILE=1048576
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

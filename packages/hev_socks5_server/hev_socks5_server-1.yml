@@ -1,0 +1,16 @@
+main:
+  workers: 1
+  port: 1080
+  listen-address: '::'
+  udp-port: 0
+  listen-ipv6-only: false
+
+auth:
+  username: 'CHANGE_ME'
+  password: 'CHANGE_ME'
+
+misc:
+  tcp-read-write-timeout: 86400000
+  udp-read-write-timeout: 180000
+  log-file: stderr
+  log-level: warn

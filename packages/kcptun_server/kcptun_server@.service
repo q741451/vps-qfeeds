@@ -1,0 +1,16 @@
+[Unit]
+Description=Kcptun Server %i
+After=network.target
+
+[Service]
+ExecStart=/root/subapp/usr/sbin/kcptun_server -c /root/subapp/etc/kcptun_server-%i.json
+Restart=on-failure
+SuccessExitStatus=3 4
+RestartForceExitStatus=3 4
+RestartSec=5s
+LimitNOFILE=1048576
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

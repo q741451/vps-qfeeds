@@ -1,0 +1,14 @@
+[Unit]
+Description=Hev Socks5 Server %i
+After=network.target
+
+[Service]
+ExecStart=/root/subapp/usr/sbin/hev_socks5_server /root/subapp/etc/hev_socks5_server-%i.yml
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=1048576
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target

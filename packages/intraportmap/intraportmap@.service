@@ -1,0 +1,13 @@
+[Unit]
+Description=IntraPortMap %i
+After=network.target
+
+[Service]
+EnvironmentFile=/root/subapp/etc/intraportmap-%i.conf
+ExecStart=/root/subapp/usr/sbin/intraportmap $ARGS
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
