@@ -1,2 +1,2 @@
 # Full preset: install all server components into /root/subapp
-PKGS="quictun_server ss_server kcptun_server hev_socks5_server intraportmap portfwd"
+PKGS="quictun_server ss_server hev_socks5_server intraportmap portfwd"

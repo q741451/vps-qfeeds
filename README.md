@@ -14,7 +14,6 @@ Fixed directory layout on target VPS:
 
 - `quictun_server` — `q741451/quictun` (`quictun_server@.service` + `EnvironmentFile`)
 - `ss_server` — `q741451/shadowsocks-libev` (`ss_server@.service` + JSON config)
-- `kcptun_server` — `nebulabox/kcptun` (`kcptun_server@.service` + JSON config)
 - `hev_socks5_server` — `heiher/hev-socks5-server` (`hev_socks5_server@.service` + YAML config)
 - `intraportmap` — `q741451/intraportmap` (`intraportmap@.service` + `EnvironmentFile`, supports unlimited `@<name>` instances)
 - `portfwd` — `iptables`/`ip6tables` multi-port `REDIRECT` manager via dedicated `SUBAPP_PORTFWD` chain (`portfwd.service`)
