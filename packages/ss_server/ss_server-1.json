@@ -6,7 +6,8 @@
     "user": "nobody",
     "method": "chacha20",
     "fast_open": false,
-    "udp_gso": false,
+    "reuse_port": true,
+    "udp_gso": true,
     "nameserver": "8.8.8.8",
     "mode": "tcp_and_udp"
 }
