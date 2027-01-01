@@ -114,6 +114,23 @@ jobs:
           # Dry run
           curl -fsSL ${FEED_URL}/install.sh | sh -s -- --dry-run -p ALL
           </pre>
+          <h2>Systemd Commands (after install / config / upgrade)</h2>
+          <pre>
+          # 1. Edit configs in /root/subapp/etc/, then enable &amp; start
+          systemctl enable --now quictun_server@1
+          systemctl enable --now ss_server@1
+          systemctl enable --now hev_socks5_server@1
+          systemctl enable --now intraportmap@server
+          systemctl enable --now portfwd
+
+          # 2. Restart services after --upgrade or config changes
+          systemctl restart 'quictun_server@*' 'ss_server@*' 'hev_socks5_server@*' 'intraportmap@*'
+          systemctl reload portfwd
+
+          # 3. Check status &amp; portfwd NAT rules
+          systemctl status quictun_server@1 ss_server@1 intraportmap@server portfwd
+          /root/subapp/usr/sbin/portfwd status
+          </pre>
           HTML
           find dist -maxdepth 3 | sort
 
